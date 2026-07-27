@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shader Recorder</title>
+<script type="importmap">
+{ "imports": { "mediabunny": "https://cdn.jsdelivr.net/npm/mediabunny/+esm" } }
+</script>
+<style>
+  :root{
+    --panel:#15181c; --panel-2:#1a1e23; --recess:#0d0f12; --rule:#2b313a;
+    --ink:#d6dbe4; --dim:#7c8697; --amber:#f3a73c; --rec:#e4494f;
+    --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--panel);color:var(--ink);font-family:var(--mono);font-size:12px;line-height:1.3}
+
+  .wrap{max-width:1400px;margin:0 auto;padding:10px 14px 16px}
+  header{display:flex;align-items:baseline;gap:10px;padding-bottom:7px;
+    border-bottom:1px solid var(--rule);margin-bottom:10px}
+  .mark{font-weight:600;letter-spacing:.1em;text-transform:uppercase;font-size:12px}
+  .mark span{color:var(--amber)}
+  .sub{font-size:10px;color:var(--dim);letter-spacing:.06em}
+
+  .deck{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:12px;align-items:start}
+  @media(max-width:860px){.deck{grid-template-columns:minmax(0,1fr)}}
+
+  .bezel{background:var(--recess);border:1px solid var(--rule);padding:8px}
+  .stage{display:flex;align-items:center;justify-content:center;min-height:180px;background:#000}
+  canvas{display:block;max-width:100%;max-height:62vh}
+  .meta{margin-top:6px;font-size:10px;color:var(--dim);display:grid;gap:2px}
+  .chip{border:1px solid var(--rule);padding:0 5px;color:var(--ink);display:inline-block}
+  .chip.img{border-color:var(--amber);color:var(--amber)}
+
+  .console{background:var(--panel-2);border:1px solid var(--rule)}
+  .row{padding:8px 10px;border-bottom:1px solid var(--rule)}
+  .row:last-child{border-bottom:0}
+  .lab{font-size:9px;letter-spacing:.16em;text-transform:uppercase;color:var(--dim);margin-bottom:5px}
+
+  .drop{border:1px dashed var(--rule);padding:6px 8px;cursor:pointer;color:var(--dim);font-size:11px}
+  .drop:hover,.drop.over{border-color:var(--amber);color:var(--ink)}
+  .drop b{color:var(--ink);font-weight:600}
+  .drop.loaded{border-style:solid;border-color:var(--amber)}
+  .drop.loaded b{color:var(--amber)}
+  .drop small{display:block;color:var(--dim);font-size:10px;margin-top:2px}
+
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+  button{font:inherit;font-size:11px;color:var(--ink);background:#22272e;border:1px solid var(--rule);
+    padding:4px 6px;cursor:pointer;text-align:left;line-height:1.25}
+  button:hover{border-color:#4a5361}
+  button[aria-pressed="true"]{border-color:var(--amber);background:#2a2519;color:#ffd79a}
+  button:focus-visible{outline:1px solid var(--amber);outline-offset:1px}
+  button:disabled{opacity:.4;cursor:not-allowed}
+  .ratio{display:block;font-size:9px;color:var(--dim)}
+  button[aria-pressed="true"] .ratio{color:#c9a55f}
+
+  .fields{display:grid;gap:5px}
+  .f4{grid-template-columns:repeat(4,1fr)}
+  .f2{grid-template-columns:repeat(2,1fr)}
+  label.f{display:block;font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+  input[type=number]{width:100%;margin-top:2px;background:var(--recess);border:1px solid var(--rule);
+    color:var(--ink);font:inherit;font-size:12px;padding:3px 5px}
+  input:focus{outline:none;border-color:var(--amber)}
+
+  .transport{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .transport button{text-align:center;font-weight:600;letter-spacing:.06em;text-transform:uppercase;padding:6px}
+  #record{border-color:var(--rec);color:#ffb7ba;background:#2a1618}
+  #record:hover:not(:disabled){background:#3a1c1f}
+  .linkbtn{background:none;border:0;color:var(--dim);font-size:9px;letter-spacing:.1em;
+    text-transform:uppercase;padding:4px 0 0;cursor:pointer}
+  .linkbtn:hover{color:var(--rec)}
+
+  .readout{display:flex;align-items:baseline;gap:6px;margin-top:7px}
+  .count{font-size:18px;color:var(--amber)}
+  .of{font-size:11px;color:var(--dim)}
+  .lamp{margin-left:auto;font-size:9px;letter-spacing:.16em;color:#3a3f47}
+  .lamp.on{color:var(--rec);animation:blink 1.1s steps(2,end) infinite}
+  @keyframes blink{50%{opacity:.25}}
+  @media(prefers-reduced-motion:reduce){.lamp.on{animation:none}}
+  .rail{height:2px;background:var(--recess);margin-top:5px}
+  .rail i{display:block;height:100%;width:0;background:var(--amber)}
+  .phase{font-size:9px;letter-spacing:.1em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+
+  .msgs{margin-top:8px;display:grid;gap:4px}
+  .msg{font-size:11px;padding:5px 8px;border-left:2px solid var(--rule);background:#1a1e23;
+    color:var(--dim);white-space:pre-wrap;overflow-x:auto}
+  .msg.warn{border-color:var(--amber);color:#e6d3ae}
+  .msg.err{border-color:var(--rec);color:#f0bcbe}
+  .msg.ok{border-color:#5ec98f;color:#bfe8d1}
+  .msg a{color:var(--amber)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="mark">Shader <span>Recorder</span></div>
+    <div class="sub">KUKO VISUALS · MP4 EXPORT</div>
+  </header>
+
+  <div class="deck">
+    <section class="bezel">
+      <div class="stage"><canvas id="view" width="960" height="540"></canvas></div>
+      <div class="meta" id="meta"><span>No shader loaded.</span></div>
+    </section>
+
+    <section class="console">
+      <div class="row">
+        <div class="lab">Shader</div>
+        <div class="drop" id="drop" tabindex="0" role="button">
+          <b>Drop a Shadertoy .json</b> — or click. Textures too.
+        </div>
+        <input type="file" id="file" accept=".json,application/json,image/*" multiple hidden>
+      </div>
+
+      <div class="row">
+        <div class="lab">Size</div>
+        <div class="grid3" id="presets"></div>
+        <div class="fields f2" style="margin-top:5px">
+          <label class="f">Width<input type="number" id="w" step="2" min="16" max="3840"></label>
+          <label class="f">Height<input type="number" id="h" step="2" min="16" max="3840"></label>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="lab">Timing</div>
+        <div class="fields f4">
+          <label class="f">Secs<input type="number" id="dur" value="8" min="0.5" step="0.5"></label>
+          <label class="f">FPS<input type="number" id="fps" value="60" min="1" max="120"></label>
+          <label class="f">Warm-up<input type="number" id="preroll" value="0" min="0" step="0.5"></label>
+          <label class="f">Start<input type="number" id="start" value="0" min="0" step="0.5"></label>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="lab">Sound</div>
+        <div class="drop" id="adrop" tabindex="0" role="button">
+          <b id="aname">No track</b> <span id="ahint">— drop an mp3, wav, or m4a.</span>
+          <small id="ainfo"></small>
+        </div>
+        <input type="file" id="afile" accept="audio/*" hidden>
+        <div class="fields f2" style="margin-top:5px">
+          <label class="f">Music starts<input type="number" id="mstart" value="0" min="0" step="0.5"></label>
+          <label class="f">Preview vol<input type="number" id="mvol" value="80" min="0" max="100" step="10"></label>
+        </div>
+        <button type="button" class="linkbtn" id="aclear" hidden>Remove track</button>
+      </div>
+
+      <div class="row">
+        <div class="lab">Quality</div>
+        <div class="grid3" id="quality"></div>
+      </div>
+
+      <div class="row">
+        <div class="transport">
+          <button id="preview" aria-pressed="false" disabled>Preview</button>
+          <button id="record" disabled>Record</button>
+        </div>
+        <div class="readout">
+          <span class="count" id="count">0000</span>
+          <span class="of" id="total">/ 0000</span>
+          <span class="lamp" id="lamp">● REC</span>
+        </div>
+        <div class="rail"><i id="bar"></i></div>
+        <div class="phase" id="phase">Idle</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="msgs" id="msgs"></div>
+</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>
